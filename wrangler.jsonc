@@ -1,0 +1,10 @@
+{
+  "name": "yieldcalc",
+  "compatibility_date": "2026-03-01",
+  "assets": {
+    "directory": "./dist"
+  },
+  "vars": {
+    "PUBLIC_SITE_URL": "https://yieldcalc.tdx262.workers.dev"
+  }
+}

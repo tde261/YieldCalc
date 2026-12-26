@@ -3,7 +3,7 @@ import react from '@astrojs/react';
 import tailwind from '@astrojs/tailwind';
 import sitemap from '@astrojs/sitemap';
 
-const site = process.env.PUBLIC_SITE_URL || 'https://yieldcalc.example.com';
+const site = process.env.PUBLIC_SITE_URL || 'https://yieldcalc.tdx262.workers.dev';
 
 // Astro 5 loads `.mjs` configs via plain Node `import()`, so this must be a
 // plain config object (not a function). Separate dev/build Vite caches so
