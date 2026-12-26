@@ -1,0 +1,63 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getPools, getPoolPageUrl, formatProjectName } from '../../lib/defillama';
+import type { Pool } from '../../lib/defillama';
+
+export async function getStaticPaths() {
+  const pools = await getPools();
+  return pools.map((pool) => ({
+    params: { slug: pool.slug },
+    props: { pool },
+  }));
+}
+
+interface Props {
+  pool: Pool;
+}
+
+const { pool } = Astro.props as Props;
+const { symbol, project, chain, apy, slug } = pool;
+const projectName = formatProjectName(project);
+
+const title = `${symbol} on ${projectName} — Pool Details (${apy.toFixed(2)}% APY) | YieldCalc`;
+const description = `Check the current ${apy.toFixed(2)}% APY for ${symbol} on ${projectName} (${chain}) and review the pool before depositing funds.`;
+
+// Direct DeFiLlama pool page, built from the full `pool` field of the API.
+// Replace with your referral/affiliate link per pool or project if needed.
+const destination = getPoolPageUrl(pool);
+---
+
+<BaseLayout title={title} description={description} canonicalPath={`/go/${slug}`} noindex={true}>
+  <section class="container-page py-16 sm:py-20">
+    <div class="mx-auto max-w-2xl card p-8 text-center">
+      <p class="text-sm font-medium text-emerald-300">Pool details</p>
+      <h1 class="mt-3 text-3xl font-bold tracking-tight text-white">View {symbol} on {projectName}</h1>
+      <p class="mt-4 text-slate-300">
+        You selected <span class="font-semibold text-white">{symbol}</span> on <span class="font-semibold text-white">{projectName}</span> ({chain})
+        with an estimated <span class="font-semibold text-emerald-300">{apy.toFixed(2)}% APY</span>.
+        Review the current rate and protocol details before you deposit.
+      </p>
+      <div class="mt-6 rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-left text-sm text-amber-100/85">
+        <p class="font-medium text-amber-200">Before you deposit</p>
+        <ul class="mt-2 list-disc space-y-1 pl-5">
+          <li>Verify the official website URL and contract addresses.</li>
+          <li>APY is variable and can change at any time.</li>
+          <li>DeFi/staking involves smart contract and market risks.</li>
+        </ul>
+      </div>
+      <div class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+        <a href={destination} target="_blank" rel="noopener noreferrer nofollow" class="btn-primary w-full sm:w-auto">
+          Open {symbol} pool details →
+        </a>
+        <a href={`/staking/${slug}`} class="btn-secondary w-full sm:w-auto">
+          Back to calculator
+        </a>
+      </div>
+      {import.meta.env.DEV && (
+        <p class="mt-5 text-xs text-slate-500">
+          Dev note: replace the destination URL in <code class="text-slate-400">src/pages/go/[slug].astro</code> with your partner link.
+        </p>
+      )}
+    </div>
+  </section>
+</BaseLayout>

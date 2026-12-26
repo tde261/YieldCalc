@@ -1,0 +1,96 @@
+---
+import '@fontsource-variable/geist/wght.css';
+import '@fontsource-variable/geist-mono/wght.css';
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description: string;
+  canonicalPath?: string;
+  ogType?: string;
+  noindex?: boolean;
+  structuredData?: Record<string, unknown> | Array<Record<string, unknown>>;
+}
+
+const {
+  title,
+  description,
+  canonicalPath = Astro.url.pathname,
+  ogType = 'website',
+  noindex = false,
+  structuredData,
+} = Astro.props;
+
+const site = Astro.site?.toString().replace(/\/$/, '') || (import.meta.env.PUBLIC_SITE_URL || 'https://yieldcalc.example.com').replace(/\/$/, '');
+const canonicalUrl = new URL(canonicalPath, site + '/').toString();
+const ogImage = new URL('/og-default.svg', site + '/').toString();
+const jsonLd = structuredData ? JSON.stringify(structuredData) : null;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="generator" content={Astro.generator} />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    {noindex && <meta name="robots" content="noindex,nofollow" />}
+    <meta name="theme-color" content="#020617" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content="YieldCalc" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={ogImage} />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    {jsonLd && <script type="application/ld+json" set:html={jsonLd} />}
+  </head>
+  <body class="min-h-screen bg-slate-950 text-slate-100">
+    <header class="border-b border-slate-800/70 bg-slate-950/95">
+      <div class="container-page flex h-16 items-center justify-between gap-4">
+        <a href="/" class="flex items-center gap-2 font-semibold tracking-tight text-white">
+          <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-400/15 text-emerald-300 ring-1 ring-emerald-400/30">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 19h16M7 16V9m5 7V5m5 11v-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span>Yield<span class="text-emerald-400">Calc</span></span>
+        </a>
+        <nav class="flex items-center gap-4 text-sm text-slate-300">
+          <a href="/" class="hover:text-emerald-300">Staking Pools</a>
+          <a href="/#about" class="hidden hover:text-emerald-300 sm:inline">Why YieldCalc</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <slot />
+    </main>
+
+    <footer class="mt-16 border-t border-slate-800/70 py-10 text-sm text-slate-400">
+      <div class="container-page flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+        <div class="max-w-2xl">
+          <p class="font-semibold text-slate-200">YieldCalc</p>
+          <p class="mt-2 leading-relaxed">
+            Independent crypto staking and DeFi yield calculator. Data is sourced from DeFiLlama and refreshed daily.
+            APY rates change frequently and are not guaranteed. This website is for informational purposes only and does not constitute financial advice.
+          </p>
+        </div>
+        <div class="space-y-1 text-slate-500">
+          <p>© {new Date().getFullYear()} YieldCalc</p>
+          <p>Data: <a class="text-slate-400 underline decoration-slate-700 hover:text-emerald-300" href="https://defillama.com/yields" target="_blank" rel="noopener noreferrer">DeFiLlama Yields</a></p>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

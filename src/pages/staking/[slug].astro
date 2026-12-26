@@ -1,0 +1,400 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import StakingCalculator from '../../components/StakingCalculator';
+import { getPools, getRelatedPools, getPoolPageUrl, formatUsd, formatApy, formatProjectName } from '../../lib/defillama';
+import type { Pool } from '../../lib/defillama';
+
+export async function getStaticPaths() {
+  const pools = await getPools();
+  return pools.map((pool) => ({
+    params: { slug: pool.slug },
+    props: { pool, allPools: pools },
+  }));
+}
+
+interface Props {
+  pool: Pool;
+  allPools: Pool[];
+}
+
+const { pool, allPools } = Astro.props as Props;
+const { symbol, chain, project, apy, tvlUsd, slug, ilRisk, stablecoin, apyBase, apyReward } = pool;
+const projectName = formatProjectName(project);
+
+const site = (Astro.site?.toString() || import.meta.env.PUBLIC_SITE_URL || 'https://yieldcalc.example.com').replace(/\/$/, '');
+const canonicalPath = `/staking/${slug}`;
+const canonicalUrl = `${site}${canonicalPath}`;
+
+const title = `${symbol} Staking APY on ${projectName} (${chain}) — ${apy.toFixed(2)}% Calculator | YieldCalc`;
+const description = `Calculate ${symbol} staking rewards on ${projectName} (${chain}). Current APY: ${apy.toFixed(2)}%, TVL: ${formatUsd(tvlUsd)}. Estimate profit for 1-36 months with daily, monthly, or no compounding.`;
+
+const relatedPools = getRelatedPools(allPools, pool, 6);
+const poolUrl = getPoolPageUrl(pool);
+
+function calcDailyCompound(principal: number, apyPercent: number, months: number): number {
+  const rate = apyPercent / 100;
+  const days = (months / 12) * 365;
+  return principal * Math.pow(1 + rate / 365, days);
+}
+
+const tableDeposits = [100, 1000, 5000, 10000];
+const tablePeriods = [
+  { label: '1 month', months: 1 },
+  { label: '6 months', months: 6 },
+  { label: '1 year', months: 12 },
+];
+
+const staticRows = tableDeposits.map((deposit) => {
+  const cells = tablePeriods.map((period) => {
+    const finalAmount = calcDailyCompound(deposit, apy, period.months);
+    const profit = finalAmount - deposit;
+    return {
+      period: period.label,
+      months: period.months,
+      finalAmount,
+      profit,
+    };
+  });
+  return { deposit, cells };
+});
+
+function usd(value: number): string {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
+const riskLabel = ilRisk === 'yes' ? 'Impermanent loss risk: yes (price divergence may affect returns)' : ilRisk === 'no' ? 'Impermanent loss risk: no' : 'Impermanent loss risk: depends on pool structure';
+const stablecoinLabel = stablecoin ? 'Stablecoin-based pool' : 'Volatile-asset pool';
+
+const faqItems = [
+  {
+    question: `What is the current ${symbol} staking APY on ${projectName} (${chain})?`,
+    answer: `The current estimated APY for ${symbol} on ${projectName} (${chain}) is ${apy.toFixed(2)}%. This rate can change with market conditions, protocol incentives, and how actively the pool is used. The pool currently holds about ${formatUsd(tvlUsd)} in deposits.`,
+  },
+  {
+    question: `How much can I earn staking ${symbol} on ${projectName}?`,
+    answer: `Your earnings depend on the deposit amount, time period, and whether you reinvest rewards. For example, a $1,000 deposit at ${apy.toFixed(2)}% APY with daily compounding would grow to approximately ${usd(calcDailyCompound(1000, apy, 12))} after 1 year (about ${usd(calcDailyCompound(1000, apy, 12) - 1000)} in profit). Use the calculator on this page to estimate returns for your own amount and timeframe.`,
+  },
+  {
+    question: `What are the risks of staking ${symbol} on ${projectName}?`,
+    answer: `Key risks include smart contract vulnerabilities, protocol or validator failures, liquidity constraints, and APY volatility. ${riskLabel}. ${stablecoinLabel}. ${stablecoin ? 'Stablecoin pools may reduce price volatility, but they still carry smart contract and depeg risks.' : 'Because this pool involves volatile assets, your USD value can change even if token rewards accrue.'} Always do your own research and only stake what you can afford to lose.`,
+  },
+];
+
+const structuredData = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: `${symbol} Staking Calculator`,
+    applicationCategory: 'FinanceApplication',
+    operatingSystem: 'Web',
+    url: canonicalUrl,
+    description: description,
+    offers: {
+      '@type': 'Offer',
+      price: '0',
+      priceCurrency: 'USD',
+    },
+    featureList: [
+      'Crypto staking yield calculation',
+      'Daily and monthly compounding',
+      '1 to 36 month projections',
+      'Static yield table for common deposit sizes',
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqItems.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.answer,
+      },
+    })),
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${site}/` },
+      { '@type': 'ListItem', position: 2, name: `${symbol} on ${chain}`, item: canonicalUrl },
+    ],
+  },
+];
+
+const lastUpdated = new Date().toLocaleDateString('en-US', {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  canonicalPath={canonicalPath}
+  ogType="article"
+  structuredData={structuredData}
+>
+  <section class="border-b border-slate-800/70 bg-slate-950/40">
+    <div class="container-page py-8 sm:py-10">
+      <nav aria-label="Breadcrumb" class="mb-5 text-sm text-slate-400">
+        <ol class="flex flex-wrap items-center gap-2">
+          <li><a href="/" class="hover:text-emerald-300">Home</a></li>
+          <li aria-hidden="true" class="text-slate-600">/</li>
+          <li><a href={`/?chain=${encodeURIComponent(chain)}`} class="hover:text-emerald-300">{chain}</a></li>
+          <li aria-hidden="true" class="text-slate-600">/</li>
+          <li class="text-slate-200">{symbol} staking</li>
+        </ol>
+      </nav>
+
+      <div class="grid gap-6 lg:grid-cols-[1.2fr_0.8fr] lg:items-end">
+        <div>
+          <div class="mb-4 flex flex-wrap gap-2">
+            <span class="badge badge-emerald">{chain}</span>
+            <span class="badge">{projectName}</span>
+            <span class="badge">{stablecoin ? 'Stablecoin' : 'Volatile asset'}</span>
+            <span class="badge">IL risk: {ilRisk === 'yes' ? 'Yes' : ilRisk === 'no' ? 'No' : 'Not specified'}</span>
+          </div>
+          <h1 class="text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-5xl">
+            {symbol} Staking Calculator
+            <span class="block text-emerald-400">{projectName} on {chain}</span>
+          </h1>
+          <p class="mt-4 max-w-3xl text-base leading-relaxed text-slate-300 sm:text-lg">
+            Estimate your {symbol} staking rewards on {projectName}. The current yield is
+            <strong class="text-emerald-300"> {apy.toFixed(2)}% APY</strong> with about
+            <strong class="text-slate-100"> {formatUsd(tvlUsd)}</strong> deposited. Use the calculator below to see what you could earn with daily, monthly, or no reinvesting.
+          </p>
+          <p class="mt-3 text-sm text-slate-500">Rates updated: {lastUpdated} (UTC) · Data from DeFiLlama</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-2">
+          <div class="rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
+            <p class="text-xs uppercase tracking-wide text-slate-400">Current APY</p>
+            <p class="metric mt-2 text-2xl font-bold text-emerald-300">{apy.toFixed(2)}%</p>
+          </div>
+          <div class="rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
+            <p class="text-xs uppercase tracking-wide text-slate-400">TVL</p>
+            <p class="metric mt-2 text-2xl font-bold text-white">{formatUsd(tvlUsd)}</p>
+          </div>
+          <div class="rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
+            <p class="text-xs uppercase tracking-wide text-slate-400">Base APY</p>
+            <p class="metric mt-2 text-xl font-semibold text-slate-100">{apyBase !== null ? `${apyBase.toFixed(2)}%` : '—'}</p>
+          </div>
+          <div class="rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
+            <p class="text-xs uppercase tracking-wide text-slate-400">Reward APY</p>
+            <p class="metric mt-2 text-xl font-semibold text-slate-100">{apyReward !== null ? `${apyReward.toFixed(2)}%` : '—'}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="container-page py-8 sm:py-10">
+    {import.meta.env.DEV && (
+     <!-- <div class="mb-8 flex min-h-[90px] items-center justify-center rounded-2xl border border-dashed border-slate-700 bg-slate-900/40 px-4 py-6 text-center">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Advertisement</p>
+          <p class="mt-2 text-sm text-slate-400">Ad slot 728×90 / responsive banner (A-ADS or other network)</p>
+        </div>
+      </div>
+    --> )}
+
+    <StakingCalculator
+      client:load
+      apy={apy}
+      symbol={symbol}
+      project={projectName}
+      chain={chain}
+      tvlUsd={tvlUsd}
+      slug={slug}
+      poolUrl={poolUrl}
+    />
+
+    <!-- Pre-calculated yield table -->
+    <section class="mt-10" aria-labelledby="yield-table-heading">
+      <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p class="text-sm font-medium text-emerald-300">Quick return estimates</p>
+          <h2 id="yield-table-heading" class="mt-1 text-2xl font-semibold tracking-tight text-white">
+            {symbol} staking yield table
+          </h2>
+          <p class="mt-2 max-w-3xl text-sm leading-relaxed text-slate-400">
+            Estimated returns for common deposit sizes at the current <span class="text-slate-200">{apy.toFixed(2)}% APY</span> on {projectName} ({chain}),
+            assuming <span class="text-slate-200">daily compounding</span>. Actual results may vary as rates change.
+          </p>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900/50">
+        <table class="w-full min-w-[760px] text-left text-sm">
+          <thead class="bg-slate-900/80 text-slate-300">
+            <tr>
+              <th class="px-4 py-4 font-semibold">Deposit</th>
+              {tablePeriods.map((period) => {
+                const six = period.months === 6;
+                return (
+                  <th class={`border-l border-slate-800/80 px-4 py-4 font-semibold ${six ? 'bg-slate-900/40' : ''}`} colspan="2">{period.label}</th>
+                );
+              })}
+            </tr>
+            <tr class="border-t border-slate-800 text-xs uppercase tracking-wide text-slate-400">
+              <th class="px-4 py-3 font-medium">Amount</th>
+              {tablePeriods.flatMap((period) => {
+                const six = period.months === 6;
+                const tint = six ? 'bg-slate-900/40' : '';
+                return ([
+                  <th class={`border-l border-slate-800/80 py-3 pl-4 pr-2 font-medium ${tint}`}>Profit</th>,
+                  <th class={`py-3 pl-2 pr-4 font-medium ${tint}`}>Total</th>,
+                ]);
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {staticRows.map((row) => (
+              <tr class="border-t border-slate-800/80 align-middle">
+                <td class="metric px-4 py-4 font-semibold text-white">{usd(row.deposit)}</td>
+                {row.cells.flatMap((cell) => {
+                  const six = cell.months === 6;
+                  const tint = six ? 'bg-slate-900/40' : '';
+                  return ([
+                    <td class={`metric border-l border-slate-800/80 py-4 pl-4 pr-2 text-emerald-300 ${tint}`}>{usd(cell.profit)}</td>,
+                    <td class={`metric py-4 pl-2 pr-4 text-slate-200 ${tint}`}>{usd(cell.finalAmount)}</td>,
+                  ]);
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-3 text-xs text-slate-500">
+        Estimates assume rewards are reinvested daily at the current {apy.toFixed(2)}% APY. Actual returns will vary as rates change.
+      </p>
+    </section>
+
+    <!-- Pool details -->
+    <section class="mt-10 grid gap-6 lg:grid-cols-2">
+      <div class="card p-6">
+        <h2 class="text-xl font-semibold text-white">About this {symbol} pool</h2>
+        <dl class="mt-4 space-y-3 text-sm">
+          <div class="flex items-start justify-between gap-4 border-b border-slate-800/70 pb-3">
+            <dt class="text-slate-400">Asset</dt>
+            <dd class="text-right font-medium text-slate-100">{symbol}</dd>
+          </div>
+          <div class="flex items-start justify-between gap-4 border-b border-slate-800/70 pb-3">
+            <dt class="text-slate-400">Protocol</dt>
+            <dd class="text-right font-medium text-slate-100">{projectName}</dd>
+          </div>
+          <div class="flex items-start justify-between gap-4 border-b border-slate-800/70 pb-3">
+            <dt class="text-slate-400">Network</dt>
+            <dd class="text-right font-medium text-slate-100">{chain}</dd>
+          </div>
+          <div class="flex items-start justify-between gap-4 border-b border-slate-800/70 pb-3">
+            <dt class="text-slate-400">Current APY</dt>
+            <dd class="metric text-right font-semibold text-emerald-300">{apy.toFixed(2)}%</dd>
+          </div>
+          <div class="flex items-start justify-between gap-4 border-b border-slate-800/70 pb-3">
+            <dt class="text-slate-400">Total deposits (TVL)</dt>
+            <dd class="metric text-right font-medium text-slate-100">{usd(tvlUsd)}</dd>
+          </div>
+          <div class="flex items-start justify-between gap-4 border-b border-slate-800/70 pb-3">
+            <dt class="text-slate-400">Impermanent loss risk</dt>
+            <dd class="text-right font-medium text-slate-100">{ilRisk === 'yes' ? 'Yes — price changes may affect returns' : ilRisk === 'no' ? 'No' : 'Not specified'}</dd>
+          </div>
+          <div class="flex items-start justify-between gap-4">
+            <dt class="text-slate-400">Asset type</dt>
+            <dd class="text-right font-medium text-slate-100">{stablecoin ? 'Stablecoin' : 'Volatile'}</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="card p-6">
+        <h2 class="text-xl font-semibold text-white">How to use this calculator</h2>
+        <ol class="mt-4 space-y-3 text-sm leading-relaxed text-slate-300">
+          <li class="flex gap-3">
+            <span class="mt-0.5 inline-flex h-6 w-6 flex-none items-center justify-center rounded-full bg-emerald-400/15 text-xs font-semibold text-emerald-300">1</span>
+            <span>Enter the amount you plan to stake in USD (or use a preset like $1,000 or $10,000).</span>
+          </li>
+          <li class="flex gap-3">
+            <span class="mt-0.5 inline-flex h-6 w-6 flex-none items-center justify-center rounded-full bg-emerald-400/15 text-xs font-semibold text-emerald-300">2</span>
+            <span>Choose a staking period from 1 to 36 months to see short- and long-term projections.</span>
+          </li>
+          <li class="flex gap-3">
+            <span class="mt-0.5 inline-flex h-6 w-6 flex-none items-center justify-center rounded-full bg-emerald-400/15 text-xs font-semibold text-emerald-300">3</span>
+            <span>Choose how often rewards are reinvested (daily, monthly, or not at all) to see how it changes your final balance.</span>
+          </li>
+          <li class="flex gap-3">
+            <span class="mt-0.5 inline-flex h-6 w-6 flex-none items-center justify-center rounded-full bg-emerald-400/15 text-xs font-semibold text-emerald-300">4</span>
+            <span>Review the estimated profit, final balance, and growth chart. Remember that APY is variable and real returns can differ.</span>
+          </li>
+        </ol>
+        <div class="mt-5 rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm text-amber-100/90">
+          <p class="font-medium text-amber-200">Risk note</p>
+          <p class="mt-1 leading-relaxed text-amber-100/80">
+            Crypto staking and DeFi yields carry risk. Rates can drop, tokens can lose value, and smart contracts can fail.
+            Only deposit what you can afford to lose — these estimates are for information, not financial advice.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Frequently asked questions -->
+    <section class="mt-10" aria-labelledby="faq-heading">
+      <h2 id="faq-heading" class="text-2xl font-semibold tracking-tight text-white">
+        {symbol} staking FAQ
+      </h2>
+      <div class="mt-5 space-y-4">
+        {faqItems.map((item) => (
+          <details class="card group p-5" open>
+            <summary class="cursor-pointer list-none pr-8 text-base font-medium text-slate-100 marker:content-none">
+              <span class="flex items-start justify-between gap-4">
+                <span>{item.question}</span>
+                <span class="mt-1 text-slate-500 group-open:rotate-45">+</span>
+              </span>
+            </summary>
+            <p class="mt-3 text-sm leading-relaxed text-slate-400">{item.answer}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+
+    <!-- More pools to compare -->
+    <section class="mt-12" aria-labelledby="related-heading">
+      <div class="mb-4 flex items-center justify-between gap-4">
+        <div>
+          <p class="text-sm font-medium text-emerald-300">Explore more</p>
+          <h2 id="related-heading" class="mt-1 text-2xl font-semibold tracking-tight text-white">
+            Top Staking Pools on {chain}
+          </h2>
+        </div>
+        <a href={`/?chain=${encodeURIComponent(chain)}`} class="btn-secondary text-sm">
+          View all {chain} pools
+        </a>
+      </div>
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {relatedPools.map((p) => (
+          <a href={`/staking/${p.slug}`} class="card card-hover block p-5">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <p class="text-lg font-semibold text-white">{p.symbol}</p>
+                <p class="mt-1 text-sm text-slate-400">{formatProjectName(p.project)} · {p.chain}</p>
+              </div>
+              <span class="badge badge-emerald">{p.apy.toFixed(2)}%</span>
+            </div>
+            <div class="mt-4 flex items-center justify-between text-sm">
+              <span class="text-slate-400">TVL</span>
+              <span class="font-medium text-slate-200">{formatUsd(p.tvlUsd)}</span>
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+  </div>
+</BaseLayout>

@@ -1,0 +1,64 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-slate-950 text-slate-100 antialiased;
+    /* Static gradients instead of fixed blurred layers (no filter/blur on scroll) */
+    background-image:
+      radial-gradient(28rem 28rem at 50% 0, rgba(16, 185, 129, 0.08), transparent 70%),
+      radial-gradient(22rem 22rem at 100% 100%, rgba(52, 211, 153, 0.05), transparent 70%);
+    background-repeat: no-repeat;
+    font-family: "Geist Variable", ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    @apply bg-emerald-400/30 text-emerald-50;
+  }
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+
+  .card {
+    @apply rounded-2xl border border-slate-800/80 bg-slate-900/95;
+  }
+
+  /* No transition or shadow on list cards: instant border feedback, zero paint work on scroll */
+  .card-hover {
+    @apply hover:border-emerald-400/40;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center rounded-xl bg-emerald-400 px-5 py-3 font-semibold text-slate-950 transition-colors hover:bg-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-400/60 focus:ring-offset-2 focus:ring-offset-slate-950;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 font-medium text-slate-100 transition-colors hover:border-emerald-400/50 hover:text-emerald-300;
+  }
+
+  .input {
+    @apply w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-slate-100 placeholder:text-slate-500 outline-none transition-colors focus:border-emerald-400/70 focus:ring-2 focus:ring-emerald-400/20;
+  }
+
+  .badge {
+    @apply inline-flex items-center rounded-full border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-300;
+  }
+
+  .badge-emerald {
+    @apply border-emerald-400/30 bg-emerald-400/10 text-emerald-300;
+  }
+
+  /* Numeric data (APY, TVL, currency figures) uses the mono face with tabular digits */
+  .metric {
+    @apply font-mono tabular-nums tracking-tight;
+  }
+}

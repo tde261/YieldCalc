@@ -1,0 +1,77 @@
+name: Daily rebuild (refresh DeFiLlama APY data)
+
+on:
+  schedule:
+    # Every day at 04:00 UTC
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-pools-update
+  cancel-in-progress: false
+
+jobs:
+  update-pools:
+    name: Update pools DB and deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Update pools database
+        run: node scripts/update-pools.mjs
+
+      - name: Commit and push DB changes
+        id: commit
+        shell: bash
+        run: |
+          if git diff --quiet -- src/data/pools-db.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No pools DB changes to commit."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/data/pools-db.json
+          git commit -m "chore(data): refresh pools db [skip ci]"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "Pools DB committed and pushed."
+
+      - name: Trigger Vercel rebuild (fallback when no DB changes)
+        if: steps.commit.outputs.changed != 'true'
+        env:
+          VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        shell: bash
+        run: |
+          if [ -z "$VERCEL_DEPLOY_HOOK" ]; then
+            echo "VERCEL_DEPLOY_HOOK is not set; skipping deploy hook."
+            exit 0
+          fi
+
+          echo "No DB changes, triggering Vercel deploy hook..."
+          HTTP_CODE=$(curl -sS -o /tmp/vercel-response.json -w "%{http_code}" -X POST "$VERCEL_DEPLOY_HOOK")
+          echo "Vercel response (HTTP $HTTP_CODE):"
+          cat /tmp/vercel-response.json
+          echo
+
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            echo "Deploy hook request failed with HTTP $HTTP_CODE"
+            exit 1
+          fi
+
+          echo "Vercel rebuild triggered successfully."

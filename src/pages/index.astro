@@ -1,0 +1,177 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PoolCatalog from '../components/PoolCatalog';
+import { getPools, formatUsd, formatProjectName } from '../lib/defillama';
+
+const pools = await getPools();
+
+const catalogPools = pools.map((p) => ({
+  slug: p.slug,
+  symbol: p.symbol,
+  chain: p.chain,
+  project: formatProjectName(p.project),
+  tvlUsd: p.tvlUsd,
+  apy: p.apy,
+  stablecoin: p.stablecoin,
+  ilRisk: p.ilRisk,
+}));
+
+const initialChain = Astro.url.searchParams.get('chain') || 'All';
+
+const totalTvl = pools.reduce((sum, p) => sum + p.tvlUsd, 0);
+const avgApy = pools.length > 0 ? pools.reduce((sum, p) => sum + p.apy, 0) / pools.length : 0;
+const chains = Array.from(new Set(pools.map((p) => p.chain)));
+const topByApy = [...pools].sort((a, b) => b.apy - a.apy).slice(0, 3);
+
+const site = (Astro.site?.toString() || import.meta.env.PUBLIC_SITE_URL || 'https://yieldcalc.example.com').replace(/\/$/, '');
+const title = 'Crypto Staking & DeFi Yield Calculator | Compare 400+ Pools | YieldCalc';
+const description = `Compare ${pools.length}+ crypto staking and DeFi pools across ${chains.length} chains. Calculate APY rewards for ETH, stablecoins, and more with daily or monthly compounding.`;
+
+const structuredData = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'YieldCalc',
+    url: site,
+    description,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'Crypto Staking & DeFi Yield Calculator',
+    url: `${site}/`,
+    description,
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: pools.length,
+      itemListElement: pools.slice(0, 50).map((pool, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        url: `${site}/staking/${pool.slug}`,
+        name: `${pool.symbol} staking on ${formatProjectName(pool.project)} (${pool.chain})`,
+      })),
+    },
+  },
+];
+---
+
+<BaseLayout title={title} description={description} canonicalPath="/" structuredData={structuredData}>
+  <section class="border-b border-slate-800/70">
+    <div class="container-page py-12 sm:py-16 lg:py-20">
+      <div class="grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-end">
+        <div>
+          <p class="inline-flex items-center rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1 text-sm font-medium text-emerald-300">
+            Rates updated daily
+          </p>
+          <h1 class="mt-5 text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-6xl">
+            Crypto staking &amp; DeFi
+            <span class="block text-emerald-400">yield calculator</span>
+          </h1>
+          <p class="mt-5 max-w-2xl text-lg leading-relaxed text-slate-300">
+            Compare the top {pools.length} staking and DeFi pools, see what your deposit could earn in seconds, and pick the option that fits your goals.
+            No signup, no spreadsheets.
+          </p>
+          <div class="mt-8 flex flex-wrap gap-3">
+            <a href="#pools" class="btn-primary">Browse pools</a>
+            <a href={topByApy[0] ? `/staking/${topByApy[0].slug}` : '#pools'} class="btn-secondary">
+              Try a calculator
+            </a>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2">
+          <div class="card p-5">
+            <p class="text-sm text-slate-400">Pools to compare</p>
+            <p class="metric mt-2 text-3xl font-bold text-white">{pools.length}+</p>
+            <p class="mt-1 text-xs text-slate-500">Largest pools by deposits</p>
+          </div>
+          <div class="card p-5">
+            <p class="text-sm text-slate-400">Total deposits (TVL)</p>
+            <p class="metric mt-2 text-3xl font-bold text-white">{formatUsd(totalTvl)}</p>
+            <p class="mt-1 text-xs text-slate-500">Across listed pools</p>
+          </div>
+          <div class="card p-5">
+            <p class="text-sm text-slate-400">Networks</p>
+            <p class="metric mt-2 text-3xl font-bold text-white">{chains.length}</p>
+            <p class="mt-1 text-xs text-slate-500">Choose the chain you already use</p>
+          </div>
+          <div class="card p-5">
+            <p class="text-sm text-slate-400">Average APY</p>
+            <p class="metric mt-2 text-3xl font-bold text-emerald-300">{avgApy.toFixed(2)}%</p>
+            <p class="mt-1 text-xs text-slate-500">Across listed pools</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="pools" class="container-page py-10 sm:py-14">
+    <div class="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <p class="text-sm font-medium text-emerald-300">Compare pools</p>
+        <h2 class="mt-1 text-3xl font-semibold tracking-tight text-white">Find a staking or DeFi pool</h2>
+        <p class="mt-2 max-w-3xl text-slate-400">
+          Search by token or protocol, filter by network, and open any pool to estimate your potential rewards before you deposit.
+        </p>
+      </div>
+    </div>
+
+    <!-- Pool catalog with instant search and network filters -->
+    <PoolCatalog client:visible pools={catalogPools} initialChain={initialChain} />
+  </section>
+
+  <section id="about" class="border-t border-slate-800/70 bg-slate-900/20">
+    <div class="container-page py-12 sm:py-14">
+      <div class="grid gap-8 lg:grid-cols-3">
+        <div class="lg:col-span-1">
+          <p class="text-sm font-medium text-emerald-300">Why use YieldCalc</p>
+          <h2 class="mt-2 text-3xl font-semibold tracking-tight text-white">Compare yields before you commit</h2>
+          <p class="mt-4 text-slate-400 leading-relaxed">
+            See current APY, pool size, and key risk signals side by side. Then enter your amount to find out what you could
+            earn over 1 to 36 months — no account or complicated spreadsheets.
+          </p>
+        </div>
+        <div class="grid gap-4 sm:grid-cols-2 lg:col-span-2">
+          <div class="card p-5">
+            <h3 class="font-semibold text-white">Pools worth comparing</h3>
+            <p class="mt-2 text-sm leading-relaxed text-slate-400">
+              We focus on larger, more liquid pools so you can compare realistic options instead of sorting through hundreds of tiny ones.
+            </p>
+          </div>
+          <div class="card p-5">
+            <h3 class="font-semibold text-white">See your potential earnings</h3>
+            <p class="mt-2 text-sm leading-relaxed text-slate-400">
+              Enter any amount and timeframe, choose how often rewards are reinvested, and get a clear month-by-month projection.
+            </p>
+          </div>
+          <div class="card p-5">
+            <h3 class="font-semibold text-white">Know what you're getting into</h3>
+            <p class="mt-2 text-sm leading-relaxed text-slate-400">
+              Check base vs. reward APY, stablecoin or volatile asset type, impermanent loss risk, and plain-language answers to common questions.
+            </p>
+          </div>
+          <div class="card p-5">
+            <h3 class="font-semibold text-white">Fresh numbers every day</h3>
+            <p class="mt-2 text-sm leading-relaxed text-slate-400">
+              APY and pool sizes are refreshed daily, so you're comparing current rates rather than last week's numbers.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {topByApy.length > 0 && (
+        <div class="mt-10">
+          <h3 class="text-lg font-semibold text-white">Highest-APY pools right now</h3>
+          <div class="mt-4 flex flex-wrap gap-3">
+            {topByApy.map((pool) => (
+              <a href={`/staking/${pool.slug}`} class="btn-secondary">
+                {pool.symbol} on {formatProjectName(pool.project)} ({pool.apy.toFixed(2)}%)
+              </a>
+            ))}
+          </div>
+          <p class="mt-3 text-xs text-slate-500">Higher APY often comes with higher risk. Check the pool details and protocol before depositing.</p>
+        </div>
+      )}
+    </div>
+  </section>
+</BaseLayout>
