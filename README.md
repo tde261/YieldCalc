@@ -1,6 +1,6 @@
 # YieldCalc — Crypto Staking & DeFi Yield Calculator
 
-**[🚀 Open the live app → https://YOUR-SUBDOMAIN.workers.dev](https://yieldcalc.tdx262.workers.dev)**
+**[🚀 Open the live app → https://yieldcalc.tdx262.workers.dev](https://yieldcalc.tdx262.workers.dev)**
 
 Compare crypto staking and DeFi pools, then see what your deposit could earn in seconds. YieldCalc is a **free crypto staking calculator** with **no signup, no wallet connection, and no intrusive ads** — just fresh APY and TVL data straight from [DeFiLlama](https://defillama.com/yields).
 
