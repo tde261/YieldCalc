@@ -46,27 +46,27 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add src/data/pools-db.json
-          git commit -m "chore(data): refresh pools db [skip ci]"
+          git commit -m "chore(data): refresh pools db"
           git pull --rebase origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
           echo "changed=true" >> "$GITHUB_OUTPUT"
           echo "Pools DB committed and pushed."
 
-      - name: Trigger Vercel rebuild (fallback when no DB changes)
+      - name: Trigger Cloudflare rebuild (fallback when no DB changes)
         if: steps.commit.outputs.changed != 'true'
         env:
-          VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+          CLOUDFLARE_DEPLOY_HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
         shell: bash
         run: |
-          if [ -z "$VERCEL_DEPLOY_HOOK" ]; then
-            echo "VERCEL_DEPLOY_HOOK is not set; skipping deploy hook."
+          if [ -z "$CLOUDFLARE_DEPLOY_HOOK" ]; then
+            echo "CLOUDFLARE_DEPLOY_HOOK is not set; skipping deploy hook."
             exit 0
           fi
 
-          echo "No DB changes, triggering Vercel deploy hook..."
-          HTTP_CODE=$(curl -sS -o /tmp/vercel-response.json -w "%{http_code}" -X POST "$VERCEL_DEPLOY_HOOK")
-          echo "Vercel response (HTTP $HTTP_CODE):"
-          cat /tmp/vercel-response.json
+          echo "No DB changes, triggering Cloudflare deploy hook..."
+          HTTP_CODE=$(curl -sS -o /tmp/deploy-hook-response.json -w "%{http_code}" -X POST "$CLOUDFLARE_DEPLOY_HOOK")
+          echo "Cloudflare response (HTTP $HTTP_CODE):"
+          cat /tmp/deploy-hook-response.json
           echo
 
           if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
@@ -74,4 +74,4 @@ jobs:
             exit 1
           fi
 
-          echo "Vercel rebuild triggered successfully."
+          echo "Cloudflare rebuild triggered successfully."
