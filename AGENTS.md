@@ -39,6 +39,6 @@ When the user asks to commit/push changes:
 
 ## Deployment context
 
-- Vercel builds from GitHub (`npm run build`, output `dist`).
-- `.github/workflows/daily-rebuild.yml` runs daily: updates `src/data/pools-db.json`, commits/pushes it, and triggers the Vercel deploy hook fallback when there are no changes.
+- Cloudflare Workers (static assets) deploys from GitHub (`npm run build`, output `dist`, config in `wrangler.jsonc`).
+- `.github/workflows/daily-rebuild.yml` runs daily: updates `src/data/pools-db.json`, commits/pushes it, and triggers the Cloudflare deploy hook fallback when there are no changes.
 - Do not rely on `.cache/` for persistent data (it is gitignored).

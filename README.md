@@ -62,7 +62,7 @@ A fully static [Astro](https://astro.build/) site that generates SEO calculator 
   - internal linking block: "Top Staking Pools on {chain}"
 - **Home page catalog** with instant client-side search and network filters (Ethereum, Solana, Arbitrum, Base, BSC, Polygon).
 - **SEO essentials**: sitemap via `@astrojs/sitemap`, `robots.txt` endpoint, canonical URLs, OG tags.
-- **Daily automatic refresh** via GitHub Actions + Vercel Deploy Hook.
+- **Daily automatic refresh** via GitHub Actions (+ optional Cloudflare deploy hook fallback).
 
 ### Tech Stack
 
@@ -77,7 +77,7 @@ A fully static [Astro](https://astro.build/) site that generates SEO calculator 
 
 ```text
 .
-├── .github/workflows/daily-rebuild.yml   # Daily cron + manual Vercel rebuild trigger
+├── .github/workflows/daily-rebuild.yml   # Daily cron + manual rebuild trigger
 ├── public/
 │   ├── favicon.svg
 │   └── og-default.svg
@@ -113,7 +113,7 @@ npm install
 
 #### 2) Configure environment
 
-Create a `.env` file (or set env vars in your shell/Vercel):
+Create a `.env` file (or set env vars in your shell/hosting dashboard):
 
 ```bash
 cp .env.example .env
@@ -147,15 +147,14 @@ npm run update-pools
 npm run build
 ```
 
-### Deploy to Vercel
+### Deploy to Cloudflare Workers
 
 1. Push this repository to GitHub.
-2. In [Vercel](https://vercel.com/), click **Add New... > Project** and import the repository.
-3. Vercel should detect Astro automatically. Default settings are fine:
-   - **Framework Preset:** Astro
-   - **Build Command:** `npm run build`
-   - **Output Directory:** `dist`
-4. Add an environment variable in Vercel:
+2. In [Cloudflare Dashboard](https://dash.cloudflare.com/), create a Workers project connected to the repository (Workers Builds / Git integration).
+3. Use these build settings:
+   - **Build command:** `npm run build`
+   - **Deploy command / assets output:** configured via `wrangler.jsonc` (`dist` assets)
+4. Set environment variable:
    - `PUBLIC_SITE_URL` = `https://your-domain.com` (your real production domain)
 5. Deploy.
 
@@ -165,37 +164,22 @@ The site is static, so APY data is refreshed by updating the committed pools DB 
 The workflow `.github/workflows/daily-rebuild.yml` runs every day at **04:00 UTC** and can also be run manually. It:
 
 - runs `npm run update-pools` (updates existing pools and adds new ones from the current top list)
-- commits `src/data/pools-db.json` and pushes to the repo (if changed) — Vercel auto-deploys on push
-- triggers the Vercel Deploy Hook as a fallback when there are no DB changes (if the secret is set)
+- commits `src/data/pools-db.json` and pushes to the repo (if changed) — Cloudflare Git integration deploys on push
+- triggers a Cloudflare deploy hook as a fallback when there are no DB changes (if the secret is set)
 
-#### Step 1 — Create a Deploy Hook in Vercel
+#### Optional — Cloudflare deploy hook fallback
 
-1. Open your project in the Vercel dashboard.
-2. Go to **Settings** → **Git** (section: *Deploy Hooks*).
-3. Create a new Deploy Hook:
-   - **Name:** `daily-defillama-rebuild` (or any name)
-   - **Branch:** `main` (or the branch you deploy from)
-4. Click **Create Hook** and copy the generated hook URL.
-   It will look like: `https://api.vercel.com/v1/integrations/deploy/...`
+If you want a forced rebuild even when the pools DB didn't change, create a Cloudflare deploy hook and add it as a GitHub Actions secret:
 
-> Treat this URL as a secret. Anyone with the hook URL can trigger deployments.
+- **Secret name:** `CLOUDFLARE_DEPLOY_HOOK`
+- **Value:** the deploy hook URL from Cloudflare
 
-#### Step 2 — Add the hook URL to GitHub Secrets
-
-1. Open your GitHub repository.
-2. Go to **Settings** → **Secrets and variables** → **Actions**.
-3. Click **New repository secret**.
-4. Create a secret:
-   - **Name:** `VERCEL_DEPLOY_HOOK`
-   - **Secret:** *(paste the Vercel Deploy Hook URL)*
-5. Save the secret.
-
-#### Step 3 — Verify the workflow
+#### Verify the workflow
 
 1. Go to the **Actions** tab in your GitHub repository.
 2. Open **"Daily rebuild (refresh DeFiLlama APY data)"**.
 3. Click **Run workflow** (manual `workflow_dispatch`) to test.
-4. Confirm the job succeeds and a new deployment appears in Vercel.
+4. Confirm the job succeeds and a new deployment appears in Cloudflare.
 
 After that, the workflow will automatically update the pools DB and deploy every day at 04:00 UTC.
 
