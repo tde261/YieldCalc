@@ -18,6 +18,8 @@ export interface DefiLlamaPool {
   exposure?: string;
   poolMeta?: string | null;
   underlyingTokens?: string[] | null;
+  outlier?: boolean;
+  count?: number | null;
 }
 
 export interface Pool {
@@ -76,6 +78,9 @@ function isValidPool(pool: DefiLlamaPool): pool is DefiLlamaPool & { apy: number
   if (typeof pool.apy !== 'number' || !Number.isFinite(pool.apy)) return false;
   if (pool.tvlUsd < 100000) return false;
   if (pool.apy <= 0.1 || pool.apy > 500) return false;
+  if (pool.outlier === true) return false;
+  // Pools with too few observations often contain bogus TVL/APY data (e.g. broken DEX feeds).
+  if (typeof pool.count === 'number' && pool.count < 3) return false;
   const hasIlRisk = pool.ilRisk !== undefined && pool.ilRisk !== null && String(pool.ilRisk).length > 0;
   const hasStablecoin = typeof pool.stablecoin === 'boolean';
   if (!hasIlRisk && !hasStablecoin) return false;

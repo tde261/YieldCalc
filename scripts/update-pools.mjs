@@ -32,6 +32,9 @@ function isValidPool(pool) {
   if (typeof pool.apy !== 'number' || !Number.isFinite(pool.apy)) return false;
   if (pool.tvlUsd < 100000) return false;
   if (pool.apy <= 0.1 || pool.apy > 500) return false;
+  if (pool.outlier === true) return false;
+  // Pools with too few observations often contain bogus TVL/APY data (e.g. broken DEX feeds).
+  if (typeof pool.count === 'number' && pool.count < 3) return false;
   const hasIlRisk = pool.ilRisk !== undefined && pool.ilRisk !== null && String(pool.ilRisk).length > 0;
   const hasStablecoin = typeof pool.stablecoin === 'boolean';
   if (!hasIlRisk && !hasStablecoin) return false;
@@ -115,13 +118,15 @@ async function main() {
 
   let updated = 0;
   let added = 0;
-  let keptStale = 0;
+  let removed = 0;
 
   // 1) Refresh existing entries with latest API data (keep slug stable).
+  // Drop entries that are no longer in the API or no longer pass validation (prevents broken DeFiLlama links / bogus data).
+  const kept = [];
   for (const entry of db) {
     const raw = rawById.get(entry.id);
-    if (!raw) {
-      keptStale++;
+    if (!raw || !isValidPool(raw)) {
+      removed++;
       continue;
     }
     // Update fields from the latest API snapshot. Keep the existing slug.
@@ -162,7 +167,10 @@ async function main() {
       entry.poolMeta !== next.poolMeta;
     Object.assign(entry, next);
     if (changed) updated++;
+    kept.push(entry);
   }
+  db.length = 0;
+  db.push(...kept);
 
   // 2) Add new pools from today's filtered top N that are not in DB yet.
   const topCandidates = rawPools
@@ -191,7 +199,7 @@ async function main() {
   fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
   fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2) + '\n', 'utf-8');
 
-  console.log(`[pools-db] Done. total=${db.length} added=${added} updated=${updated} stale_kept=${keptStale}`);
+  console.log(`[pools-db] Done. total=${db.length} added=${added} updated=${updated} removed=${removed}`);
   console.log(`[pools-db] Wrote ${DB_FILE}`);
 }
 
